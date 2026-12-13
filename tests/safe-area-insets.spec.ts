@@ -103,4 +103,15 @@ test.describe('PWA safe-area insets', () => {
       )
       .toBe('');
   });
+
+  test('sets apple-mobile-web-app-status-bar-style to black-translucent to prevent double top inset', async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.route('**/sw.js', (route) => route.abort());
+    await page.goto('/');
+
+    const statusBarMeta = page.locator('meta[name="apple-mobile-web-app-status-bar-style"]');
+    await expect(statusBarMeta).toHaveAttribute('content', 'black-translucent');
+  });
 });

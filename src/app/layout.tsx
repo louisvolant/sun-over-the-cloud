@@ -45,7 +45,9 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
+    // Extend the standalone webview behind the iOS status bar / Dynamic Island so
+    // `--safe-top` does not stack on top of an opaque native status bar.
+    statusBarStyle: 'black-translucent',
     title: 'SuperApp',
   },
 };
