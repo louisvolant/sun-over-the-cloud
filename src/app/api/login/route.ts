@@ -4,6 +4,7 @@ import { findUserByEmail, findUserByUsername, updateUserLastLoginAt } from '@/li
 import { verifyPassword } from '@/lib/passwordUtils';
 import { setSessionUser } from '@/lib/session';
 import { assertSameOrigin } from '@/lib/origin';
+import { isSupportedLanguage } from '@/lib/constants';
 
 export async function POST(request: NextRequest) {
   const originError = assertSameOrigin(request);
@@ -33,7 +34,11 @@ export async function POST(request: NextRequest) {
       username: user.username,
     });
 
-    return NextResponse.json({ success: true });
+    const preferredLanguage = isSupportedLanguage(user.preferred_language)
+      ? user.preferred_language
+      : null;
+
+    return NextResponse.json({ success: true, preferredLanguage });
   } catch (err: unknown) {
     console.error('Login error:', err);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });

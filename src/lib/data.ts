@@ -13,6 +13,7 @@ export interface DbUser {
   hashed_password: string;
   created_at: number;
   last_login_at: number | null;
+  preferred_language: string | null;
 }
 
 export interface DbFavorite {
@@ -33,7 +34,10 @@ export interface DbResetToken {
   expires_at: number;
 }
 
-const USER_COLUMNS = 'id AS _id, username, email, hashed_password, created_at, last_login_at';
+const USER_COLUMNS =
+  'id AS _id, username, email, hashed_password, created_at, last_login_at, preferred_language';
+const USER_COLUMNS_NO_LANG =
+  'id AS _id, username, email, hashed_password, created_at, last_login_at';
 const LEGACY_USER_COLUMNS = 'id AS _id, username, email, hashed_password, created_at';
 const FAVORITE_COLUMNS =
   'id AS _id, user_id, location_name, longitude, latitude, country_code, sort_order AS "order"';
@@ -48,13 +52,31 @@ async function findUser(whereClause: string, ...binds: unknown[]): Promise<DbUse
       .first<DbUser>();
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    if (message.includes('last_login_at') || message.includes('no such column')) {
-      const legacy = await getEnv()
-        .DB.prepare(`SELECT ${LEGACY_USER_COLUMNS} FROM users WHERE ${whereClause}`)
-        .bind(...binds)
-        .first<Omit<DbUser, 'last_login_at'>>();
-      if (!legacy) return null;
-      return { ...legacy, last_login_at: null };
+    if (
+      message.includes('preferred_language') ||
+      message.includes('last_login_at') ||
+      message.includes('no such column')
+    ) {
+      // Try without preferred_language first (0002/0003 schema) before falling back to 0001.
+      try {
+        const withoutLang = await getEnv()
+          .DB.prepare(`SELECT ${USER_COLUMNS_NO_LANG} FROM users WHERE ${whereClause}`)
+          .bind(...binds)
+          .first<Omit<DbUser, 'preferred_language'>>();
+        if (!withoutLang) return null;
+        return { ...withoutLang, preferred_language: null };
+      } catch (innerErr: unknown) {
+        const innerMsg = innerErr instanceof Error ? innerErr.message : String(innerErr);
+        if (innerMsg.includes('last_login_at') || innerMsg.includes('no such column')) {
+          const legacy = await getEnv()
+            .DB.prepare(`SELECT ${LEGACY_USER_COLUMNS} FROM users WHERE ${whereClause}`)
+            .bind(...binds)
+            .first<Omit<DbUser, 'last_login_at' | 'preferred_language'>>();
+          if (!legacy) return null;
+          return { ...legacy, last_login_at: null, preferred_language: null };
+        }
+        throw innerErr;
+      }
     }
     throw err;
   }
@@ -89,27 +111,47 @@ export async function createUser(input: {
   email: string;
   hashedPassword: string;
   lastLoginAt?: number;
+  preferredLanguage?: string | null;
 }): Promise<DbUser> {
   const id = crypto.randomUUID();
   const createdAt = Date.now();
   const lastLoginAt = input.lastLoginAt ?? createdAt;
+  const preferredLanguage = input.preferredLanguage ?? null;
   try {
     await getEnv()
       .DB.prepare(
-        'INSERT INTO users (id, username, email, hashed_password, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO users (id, username, email, hashed_password, created_at, last_login_at, preferred_language) VALUES (?, ?, ?, ?, ?, ?, ?)'
       )
-      .bind(id, input.username, input.email, input.hashedPassword, createdAt, lastLoginAt)
+      .bind(id, input.username, input.email, input.hashedPassword, createdAt, lastLoginAt, preferredLanguage)
       .run();
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    if (message.includes('last_login_at') || message.includes('no such column')) {
-      console.warn('last_login_at column missing, inserting user with legacy columns:', err);
-      await getEnv()
-        .DB.prepare(
-          'INSERT INTO users (id, username, email, hashed_password, created_at) VALUES (?, ?, ?, ?, ?)'
-        )
-        .bind(id, input.username, input.email, input.hashedPassword, createdAt)
-        .run();
+    if (
+      message.includes('preferred_language') ||
+      message.includes('last_login_at') ||
+      message.includes('no such column')
+    ) {
+      try {
+        await getEnv()
+          .DB.prepare(
+            'INSERT INTO users (id, username, email, hashed_password, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)'
+          )
+          .bind(id, input.username, input.email, input.hashedPassword, createdAt, lastLoginAt)
+          .run();
+      } catch (innerErr: unknown) {
+        const innerMsg = innerErr instanceof Error ? innerErr.message : String(innerErr);
+        if (innerMsg.includes('last_login_at') || innerMsg.includes('no such column')) {
+          console.warn('last_login_at column missing, inserting user with legacy columns:', innerErr);
+          await getEnv()
+            .DB.prepare(
+              'INSERT INTO users (id, username, email, hashed_password, created_at) VALUES (?, ?, ?, ?, ?)'
+            )
+            .bind(id, input.username, input.email, input.hashedPassword, createdAt)
+            .run();
+        } else {
+          throw innerErr;
+        }
+      }
     } else {
       throw err;
     }
@@ -121,7 +163,28 @@ export async function createUser(input: {
     hashed_password: input.hashedPassword,
     created_at: createdAt,
     last_login_at: lastLoginAt,
+    preferred_language: preferredLanguage,
   };
+}
+
+/**
+ * Updates the user's preferred_language in Cloudflare D1.
+ * Never throws if D1 schema is not yet migrated.
+ */
+export async function updateUserPreferredLanguage(
+  id: string,
+  preferredLanguage: string
+): Promise<boolean> {
+  try {
+    const result = await getEnv()
+      .DB.prepare('UPDATE users SET preferred_language = ? WHERE id = ?')
+      .bind(preferredLanguage, id)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  } catch (err: unknown) {
+    console.warn('Failed to update preferred_language (schema may not be migrated yet):', err);
+    return false;
+  }
 }
 
 /**

@@ -1,6 +1,7 @@
 // src/lib/account_api.ts
 import axios from 'axios';
 import { FavoriteLocation } from '@/lib/types';
+import { SupportedLanguage } from '@/lib/constants';
 
 const api = axios.create({
   baseURL: '',
@@ -36,5 +37,10 @@ export const updateFavoriteOrder = async (orderedFavoriteIds: string[]) => {
 
 export const deleteAccount = async () => {
   const response = await api.post('/api/delete_my_account', {}, { withCredentials: true });
+  return response.data;
+}
+
+export const updateAccountLanguage = async (language: SupportedLanguage) => {
+  const response = await api.post('/api/language', { language }, { withCredentials: true });
   return response.data;
 }

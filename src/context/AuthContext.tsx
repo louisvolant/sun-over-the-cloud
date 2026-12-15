@@ -4,11 +4,13 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { checkAuth, logout } from '@/lib/login_api';
 import { useRouter } from 'next/navigation';
+import { isSupportedLanguage, SupportedLanguage } from '@/lib/constants';
 
 type AuthContextType = {
   isAuthenticated: boolean;
   isSyncing: boolean;
-  setIsAuthenticated: (value: boolean) => void;
+  preferredLanguage: SupportedLanguage | null;
+  setIsAuthenticated: (value: boolean, preferredLanguage?: SupportedLanguage | null) => void;
   handleLogout: () => Promise<void>;
 };
 
@@ -44,13 +46,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticatedState] = useState<boolean>(() => hasStoredAuthFlag());
   // True while background verification is in progress (only when optimistically authenticated).
   const [isSyncing, setIsSyncing] = useState<boolean>(() => hasStoredAuthFlag());
+  const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage | null>(null);
   const router = useRouter();
 
-  const setIsAuthenticated = (value: boolean) => {
+  const setIsAuthenticated = (value: boolean, nextPreferredLanguage?: SupportedLanguage | null) => {
     setIsAuthenticatedState(value);
     persistAuthFlag(value);
     if (!value) {
       setIsSyncing(false);
+      setPreferredLanguage(null);
+    } else if (nextPreferredLanguage !== undefined) {
+      setPreferredLanguage(
+        isSupportedLanguage(nextPreferredLanguage) ? nextPreferredLanguage : null
+      );
     }
   };
 
@@ -61,10 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (authStatus.isAuthenticated) {
           setIsAuthenticatedState(true);
           persistAuthFlag(true);
+          setPreferredLanguage(
+            isSupportedLanguage(authStatus.preferredLanguage) ? authStatus.preferredLanguage : null
+          );
         } else {
           // Expired session: fall back to unauthenticated.
           setIsAuthenticatedState(false);
           persistAuthFlag(false);
+          setPreferredLanguage(null);
         }
       } catch (error) {
         console.error('Auth check failed:', error);
@@ -84,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logout();
       setIsAuthenticatedState(false);
       setIsSyncing(false);
+      setPreferredLanguage(null);
       persistAuthFlag(false);
       router.push('/');
     } catch (error) {
@@ -92,7 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, isSyncing, setIsAuthenticated, handleLogout }}>
+    <AuthContext.Provider
+      value={{ isAuthenticated, isSyncing, preferredLanguage, setIsAuthenticated, handleLogout }}
+    >
       {children}
     </AuthContext.Provider>
   );

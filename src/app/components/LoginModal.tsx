@@ -28,9 +28,9 @@ export default function LoginModal({ isOpen, setIsOpen }: LoginModalProps) {
     e.preventDefault();
     setError('');
     try {
-      await login(username, password);
+      const data = await login(username, password);
       setIsOpen(false);
-      setIsAuthenticated(true);
+      setIsAuthenticated(true, data?.preferredLanguage ?? null);
       router.push('/account');
     } catch (err: unknown) {
       if (err instanceof Error) {

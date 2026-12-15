@@ -2,7 +2,7 @@
 'use client';
 
 import { WeatherData, ForecastData, FavoriteLocation, MinutelyCastSlot } from './types';
-import { FAVORITES_UPDATED_EVENT } from './constants';
+import { FAVORITES_UPDATED_EVENT, SupportedLanguage, isSupportedLanguage } from './constants';
 import { debugLog } from './logger';
 import { calculateFeelsLike } from './feelsLike';
 
@@ -23,11 +23,20 @@ export interface LocalCachedWeather {
 }
 
 const DB_NAME = 'sun_over_the_cloud_pwa_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const WEATHER_STORE = 'weather_cache';
 const FAVORITES_STORE = 'favorites_cache';
+const PREFERENCES_STORE = 'preferences_cache';
 
 export const LAST_LOCATION_WEATHER_KEY = 'last_selected_weather';
+export const LANGUAGE_PREFERENCE_KEY = 'language_preference';
+
+export interface LocalLanguagePreference {
+  key: string;
+  language: SupportedLanguage;
+  isExplicit: boolean;
+  updatedAt: number;
+}
 
 /**
  * Open IndexedDB database connection safely with schema initialization.
@@ -48,6 +57,9 @@ function openDB(): Promise<IDBDatabase | null> {
         }
         if (!db.objectStoreNames.contains(FAVORITES_STORE)) {
           db.createObjectStore(FAVORITES_STORE, { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains(PREFERENCES_STORE)) {
+          db.createObjectStore(PREFERENCES_STORE, { keyPath: 'key' });
         }
       };
 
@@ -376,6 +388,72 @@ export async function deleteLocalWeather(key: string): Promise<void> {
       const tx = db.transaction(WEATHER_STORE, 'readwrite');
       const store = tx.objectStore(WEATHER_STORE);
       store.delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/**
+ * Reads the persisted UI language preference from IndexedDB.
+ */
+export async function getStoredLanguagePreference(): Promise<LocalLanguagePreference | null> {
+  const db = await openDB();
+  if (!db) return null;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PREFERENCES_STORE, 'readonly');
+      const store = tx.objectStore(PREFERENCES_STORE);
+      const request = store.get(LANGUAGE_PREFERENCE_KEY);
+
+      request.onsuccess = () => {
+        const result = request.result as LocalLanguagePreference | undefined;
+        if (result && isSupportedLanguage(result.language)) {
+          resolve({
+            key: LANGUAGE_PREFERENCE_KEY,
+            language: result.language,
+            isExplicit: Boolean(result.isExplicit),
+            updatedAt: result.updatedAt || Date.now(),
+          });
+        } else {
+          resolve(null);
+        }
+      };
+
+      request.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Persists the UI language preference in IndexedDB along with whether it was
+ * explicitly chosen by the user (vs. untouched default).
+ */
+export async function saveStoredLanguagePreference(
+  language: SupportedLanguage,
+  isExplicit: boolean = true
+): Promise<void> {
+  const db = await openDB();
+  if (!db) return;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PREFERENCES_STORE, 'readwrite');
+      const store = tx.objectStore(PREFERENCES_STORE);
+      const record: LocalLanguagePreference = {
+        key: LANGUAGE_PREFERENCE_KEY,
+        language,
+        isExplicit,
+        updatedAt: Date.now(),
+      };
+      store.put(record);
+
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();

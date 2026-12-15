@@ -1,12 +1,32 @@
 // src/context/LanguageContext.tsx
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  ReactNode,
+  useCallback,
+  useMemo,
+} from 'react';
 import enTranslations from '@/locales/en.json';
 import frTranslations from '@/locales/fr.json';
 import esTranslations from '@/locales/es.json';
+import {
+  DEFAULT_LANGUAGE,
+  SupportedLanguage,
+  isSupportedLanguage,
+} from '@/lib/constants';
+import {
+  getStoredLanguagePreference,
+  saveStoredLanguagePreference,
+} from '@/lib/localWeatherDb';
+import { updateAccountLanguage } from '@/lib/account_api';
+import { useAuth } from '@/context/AuthContext';
 
-type Language = 'en' | 'fr' | 'es';
+type Language = SupportedLanguage;
 
 interface LanguageContextType {
   language: Language;
@@ -30,23 +50,102 @@ const defaultLocaleCodes: Record<Language, string> = {
 };
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('en');
+  const [language, setLanguageState] = useState<Language>(DEFAULT_LANGUAGE);
+  const [isLocalLoaded, setIsLocalLoaded] = useState(false);
+  const hasExplicitChoiceRef = useRef<boolean>(false);
+  const { isAuthenticated, isSyncing, preferredLanguage } = useAuth();
 
   useEffect(() => {
-    const savedLanguage = localStorage.getItem('language') as Language;
-    if (savedLanguage && (savedLanguage === 'en' || savedLanguage === 'fr' || savedLanguage === 'es')) {
-      setLanguageState(savedLanguage);
-    }
+    let cancelled = false;
+
+    const loadLocalLanguage = async () => {
+      let localStorageLang: Language | null = null;
+      try {
+        const raw = localStorage.getItem('language');
+        if (isSupportedLanguage(raw)) {
+          localStorageLang = raw;
+          hasExplicitChoiceRef.current = true;
+          setLanguageState(raw);
+        }
+      } catch {
+        // Ignore localStorage access errors.
+      }
+
+      const idbPref = await getStoredLanguagePreference();
+      if (cancelled) return;
+
+      if (idbPref) {
+        hasExplicitChoiceRef.current = idbPref.isExplicit;
+        if (idbPref.isExplicit || !localStorageLang) {
+          setLanguageState(idbPref.language);
+          try {
+            if (idbPref.isExplicit) {
+              localStorage.setItem('language', idbPref.language);
+            }
+          } catch {
+            // Ignore localStorage access errors.
+          }
+        }
+      } else if (localStorageLang) {
+        // Migrate legacy localStorage preference into IndexedDB.
+        saveStoredLanguagePreference(localStorageLang, true).catch(() => {});
+      }
+
+      setIsLocalLoaded(true);
+    };
+
+    loadLocalLanguage();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
-    try {
-      localStorage.setItem('language', lang);
-    } catch (e) {
-      console.warn('Failed to save language to localStorage:', e);
+  // Synchronize with the authenticated account's preset:
+  // - If the browser only had the untouched default language, overwrite it with
+  //   the account's preferred_language.
+  // - If the user explicitly picked a local language and the account has no preset
+  //   yet (null), persist the local choice to the account.
+  useEffect(() => {
+    if (!isLocalLoaded || !isAuthenticated || isSyncing) return;
+
+    if (preferredLanguage && isSupportedLanguage(preferredLanguage)) {
+      if (!hasExplicitChoiceRef.current) {
+        hasExplicitChoiceRef.current = true;
+        setLanguageState(preferredLanguage);
+        try {
+          localStorage.setItem('language', preferredLanguage);
+        } catch {
+          // Ignore localStorage errors.
+        }
+        saveStoredLanguagePreference(preferredLanguage, true).catch(() => {});
+      }
+    } else if (preferredLanguage === null && hasExplicitChoiceRef.current) {
+      updateAccountLanguage(language).catch((err) => {
+        console.warn('Failed to backfill preferred language to account:', err);
+      });
     }
-  }, []);
+  }, [isLocalLoaded, isAuthenticated, isSyncing, preferredLanguage, language]);
+
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      setLanguageState(lang);
+      hasExplicitChoiceRef.current = true;
+      try {
+        localStorage.setItem('language', lang);
+      } catch (e) {
+        console.warn('Failed to save language to localStorage:', e);
+      }
+      saveStoredLanguagePreference(lang, true).catch((e) => {
+        console.warn('Failed to save language to IndexedDB:', e);
+      });
+      if (isAuthenticated) {
+        updateAccountLanguage(lang).catch((e) => {
+          console.warn('Failed to save language to account:', e);
+        });
+      }
+    },
+    [isAuthenticated]
+  );
 
   const currentTranslations = useMemo(() => {
     return translationsMap[language] || translationsMap.en;
