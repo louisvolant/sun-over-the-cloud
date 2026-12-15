@@ -114,4 +114,46 @@ test.describe('PWA safe-area insets', () => {
     const statusBarMeta = page.locator('meta[name="apple-mobile-web-app-status-bar-style"]');
     await expect(statusBarMeta).toHaveAttribute('content', 'black-translucent');
   });
+
+  test('ignores stale stored top inset when iOS standalone webview runs below an opaque status bar', async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ key }) => {
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({
+            portrait: { top: 59, bottom: 34 },
+          })
+        );
+        Object.defineProperty(window.navigator, 'standalone', {
+          value: true,
+          configurable: true,
+        });
+        Object.defineProperty(window.screen, 'width', { value: 402, configurable: true });
+        Object.defineProperty(window.screen, 'height', { value: 874, configurable: true });
+      },
+      { key: STORAGE_KEY }
+    );
+
+    await mockApi(page);
+    await page.route('**/sw.js', (route) => route.abort());
+    // Opaque status bar leaves 815px of webview height out of the 874px screen.
+    await page.setViewportSize({ width: 402, height: 815 });
+    await page.goto('/');
+
+    const readVar = (name: string) =>
+      page.evaluate(
+        (varName) => getComputedStyle(document.documentElement).getPropertyValue(varName).trim(),
+        name
+      );
+
+    await expect.poll(() => readVar('--safe-top')).toBe('0px');
+    await expect.poll(() => readVar('--safe-bottom')).toBe('34px');
+
+    const headerPaddingTop = await page
+      .locator('header')
+      .evaluate((el) => window.getComputedStyle(el).paddingTop);
+    expect(headerPaddingTop).toBe('12px');
+  });
 });

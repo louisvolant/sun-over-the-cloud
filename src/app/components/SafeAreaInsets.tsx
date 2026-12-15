@@ -104,10 +104,30 @@ export default function SafeAreaInsets() {
         bottom: measureInset('bottom'),
       };
 
+      // When an iOS Home Screen PWA was installed before `black-translucent`
+      // was enabled, iOS keeps the native WebClip in `default` (opaque status
+      // bar) mode until re-added. In that mode the webview starts *below* the
+      // status bar (`screenPortraitHeight - innerHeight >= 20`), so `measured.top`
+      // is legitimately 0; restoring a stale `top` from localStorage would
+      // stack a second ~59px gap inside <header>.
+      const isIosStandalone = Boolean(
+        (window.navigator as unknown as { standalone?: boolean }).standalone
+      );
+      const screenPortraitHeight = Math.max(window.screen.width, window.screen.height);
+      const hasOpaqueIosStatusBar =
+        isIosStandalone &&
+        orientation === 'portrait' &&
+        screenPortraitHeight - window.innerHeight >= 20;
+
       const stored = readStoredInsets();
       const previous = stored[orientation];
       const next = {
-        top: measured.top > 0 ? measured.top : previous?.top ?? 0,
+        top:
+          measured.top > 0
+            ? measured.top
+            : hasOpaqueIosStatusBar
+              ? 0
+              : previous?.top ?? 0,
         bottom: measured.bottom > 0 ? measured.bottom : previous?.bottom ?? 0,
       };
 
