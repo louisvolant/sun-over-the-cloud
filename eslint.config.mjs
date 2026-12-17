@@ -1,35 +1,35 @@
-import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
-import nextTypeScript from "eslint-config-next/typescript";
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
 
-const eslintConfig = [
-  ...nextCoreWebVitals,
-  ...nextTypeScript,
+export default tseslint.config(
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
   {
-    // Disable the new overly aggressive react-hooks rules introduced with the
-    // latest eslint-plugin-react-hooks. They flag legitimate pre-existing
-    // patterns (initializing client state from localStorage / window in an
-    // effect, and memoized component wrappers) that we do not want to rewrite.
+    plugins: {
+      'react-hooks': reactHooks,
+    },
     rules: {
-      "react-hooks/set-state-in-effect": "off",
-      "react-hooks/static-components": "off",
-      "react-hooks/immutability": "off",
+      ...reactHooks.configs.recommended.rules,
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/static-components': 'off',
+      'react-hooks/immutability': 'off',
+      '@typescript-eslint/no-unused-vars': 'warn',
+      'no-empty': 'warn',
     },
   },
   {
     ignores: [
-      // Build output and local tooling artifacts are not source code.
-      ".next/**",
-      ".open-next/**",
-      ".wrangler/**",
-      "test-results/**",
-      "playwright-report/**",
-      // next.config.js is a CommonJS config file and intentionally uses require().
-      "next.config.js",
-      "postcss.config.mjs",
-      // Standalone CommonJS dev utility, not part of the app bundle.
-      "bundle-code.js",
+      'dist/**',
+      '.cloudflare/**',
+      '.next/**',
+      '.open-next/**',
+      '.wrangler/**',
+      'test-results/**',
+      'playwright-report/**',
+      'public/sw.js',
+      'postcss.config.mjs',
+      'bundle-code.js',
     ],
-  },
-];
-
-export default eslintConfig;
+  }
+);

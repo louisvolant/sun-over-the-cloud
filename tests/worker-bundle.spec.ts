@@ -2,40 +2,34 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 
-test.describe('OpenNext Cloudflare Worker Bundle Verification', () => {
+test.describe('Cloudflare Vite Worker Bundle Verification', () => {
   const root = process.cwd();
-  const workerFile = path.resolve(root, '.open-next', 'worker.js');
-  const assetsDir = path.resolve(root, '.open-next', 'assets');
+  const workerDir = path.resolve(root, '.cloudflare', 'output', 'v1', 'workers', 'default');
+  const workerFile = path.resolve(workerDir, 'bundle', 'index.mjs');
+  const assetsDir = path.resolve(workerDir, 'assets');
   const wranglerFile = path.resolve(root, 'wrangler.toml');
 
   test('wrangler.toml specifies correct worker entrypoint and assets directory', () => {
     expect(fs.existsSync(wranglerFile)).toBe(true);
     const wranglerContent = fs.readFileSync(wranglerFile, 'utf8');
 
-    expect(wranglerContent).toContain('main = ".open-next/worker.js"');
-    expect(wranglerContent).toContain('directory = ".open-next/assets"');
+    expect(wranglerContent).toContain('main = ".cloudflare/output/v1/workers/default/bundle/index.mjs"');
+    expect(wranglerContent).toContain('directory = ".cloudflare/output/v1/workers/default/assets"');
     expect(wranglerContent).toContain('nodejs_compat');
   });
 
-  test('.open-next/worker.js entrypoint exists and defines cloudflare fetch handler', () => {
+  test('built worker bundle entrypoint exists and exports a fetch handler', () => {
     expect(fs.existsSync(workerFile)).toBe(true);
+    const stats = fs.statSync(workerFile);
+    expect(stats.size).toBeGreaterThan(10_000);
     const content = fs.readFileSync(workerFile, 'utf8');
-    expect(content).toContain('async fetch(request, env, ctx)');
-    expect(content).toContain('runWithCloudflareRequestContext');
-
-    // Also assert the compiled server handler is populated
-    const serverHandlerFile = path.resolve(root, '.open-next', 'server-functions', 'default', 'handler.mjs');
-    expect(fs.existsSync(serverHandlerFile)).toBe(true);
-    const handlerStats = fs.statSync(serverHandlerFile);
-    expect(handlerStats.size).toBeGreaterThan(1_000_000);
+    expect(content).toContain('/api/onecall');
   });
 
-  test('.open-next/assets exists and includes static client assets', () => {
+  test('built client assets directory exists and includes index.html and hashed assets', () => {
     expect(fs.existsSync(assetsDir)).toBe(true);
-    const assetsStat = fs.statSync(assetsDir);
-    expect(assetsStat.isDirectory()).toBe(true);
-
-    const nextStaticDir = path.resolve(assetsDir, '_next', 'static');
-    expect(fs.existsSync(nextStaticDir)).toBe(true);
+    expect(fs.statSync(assetsDir).isDirectory()).toBe(true);
+    expect(fs.existsSync(path.resolve(assetsDir, 'index.html'))).toBe(true);
+    expect(fs.existsSync(path.resolve(assetsDir, 'assets'))).toBe(true);
   });
 });

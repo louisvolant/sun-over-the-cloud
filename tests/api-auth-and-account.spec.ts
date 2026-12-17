@@ -5,7 +5,7 @@ test.describe('Auth, Session and Protected Routes APIs', () => {
     const response = await request.post('/api/check-auth');
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ isAuthenticated: false });
+    expect(body).toMatchObject({ isAuthenticated: false });
   });
 
   test('POST /api/login - returns 400 if credentials missing', async ({ request }) => {

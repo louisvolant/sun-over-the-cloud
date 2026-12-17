@@ -1,14 +1,13 @@
 // src/app/api/password_reset/verify/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { getResetToken } from '@/lib/data';
 import { hashResetToken } from '@/lib/resetToken';
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const token = searchParams.get('token');
 
   if (!token) {
-    return NextResponse.json({ success: false, error: 'Token is required' }, { status: 400 });
+    return Response.json({ success: false, error: 'Token is required' }, { status: 400 });
   }
 
   try {
@@ -17,12 +16,12 @@ export async function GET(request: NextRequest) {
     const tokenDoc = await getResetToken(hashResetToken(token));
 
     if (!tokenDoc || tokenDoc.expires_at < Date.now()) {
-      return NextResponse.json({ success: false, error: 'Invalid or expired token' });
+      return Response.json({ success: false, error: 'Invalid or expired token' });
     }
 
-    return NextResponse.json({ success: true });
+    return Response.json({ success: true });
   } catch (err: unknown) {
     console.error('Error verifying reset token:', err);
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
+    return Response.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

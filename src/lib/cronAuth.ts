@@ -1,5 +1,4 @@
 // src/lib/cronAuth.ts
-import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 
 /**
@@ -14,11 +13,11 @@ import crypto from 'crypto';
  * must be fixed before it runs again); dev and test environments stay open so
  * local runs and the unit tests keep working.
  */
-export function requireCronAuth(request: NextRequest): NextResponse | null {
+export function requireCronAuth(request: Request): Response | null {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
-      return NextResponse.json({ error: 'cron_secret_not_configured' }, { status: 503 });
+      return Response.json({ error: 'cron_secret_not_configured' }, { status: 503 });
     }
     return null;
   }
@@ -32,7 +31,7 @@ export function requireCronAuth(request: NextRequest): NextResponse | null {
     received.length !== secret.length ||
     !crypto.timingSafeEqual(Buffer.from(received), Buffer.from(secret))
   ) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
 
   return null;

@@ -40,9 +40,8 @@ A progressive weather web application designed for exploring live meteorological
   - On app launch, cached information is rendered immediately (0ms visual delay) instead of waiting for network requests.
   - **Smart Expiration Filtering**: Expired past forecast hours and elapsed 15-minute precipitation slots are automatically filtered out. When opening after an interval (> 2 hours), current conditions are seamlessly projected from the forecast prediction for the current hour, and the feels-like temperature is recomputed with `calculateFeelsLike` using the projected temperature, cached humidity, and wind speed instead of copying the air temperature verbatim.
   - **Transparent Background Synchronization**: Fresh meteorological observations and multi-day forecasts are fetched in the background from MET Norway and Open-Meteo, smoothly updating the interface and local IndexedDB store.
-  - **Resilient PWA Safe Areas Across Navigation**: The header, fixed footer navigation and mobile carousel all derive their iOS notch/Dynamic Island and home-indicator spacing from the `--safe-top` / `--safe-bottom` custom properties, paired with `apple-mobile-web-app-status-bar-style: black-translucent` so the standalone iOS webview extends behind the status bar instead of stacking `--safe-top` below an opaque native bar. Because Next.js client-side navigation (and some iOS WebKit versions) can make `env(safe-area-inset-*)` resolve to `0`, a `SafeAreaInsets` controller measures the real insets, repairs a missing `viewport-fit=cover` viewport tag, and re-applies the last known per-orientation values after every navigation (while forcing `--safe-top: 0px` if an already-installed iOS WebClip still runs below an opaque status bar). The header therefore never slides under the Dynamic Island and the carousel height (and its page-dot gap) stays stable, while regular browser tabs keep using the native `env()` values.
-  - **Automatic PWA Service Worker Updates**: The service worker (`/sw.js`) is registered with `updateViaCache: 'none'`, checks for updates whenever the app returns to the foreground (`visibilitychange` / `focus`), and treats both document navigations and Next.js App Router RSC payloads (`_rsc` / `RSC: 1`) as network-first (`cache: 'no-store'`), ensuring new deployments appear immediately without having to force-quit the installed PWA. Its install step precaches only files that actually exist (a single missing URL used to abort the whole install), static fetches are retried once before falling back to the cache, and a cache miss always resolves to a real `Response` instead of `undefined`.
-  - **Crash-Proof Chunk Loading (Firefox)**: A tiny inline guard runs while the initial HTML is parsed and watches for failed `/_next/static/*` scripts or stylesheets. On the first failure it reloads the page once with a `?chunk_retry=1` marker (which prevents reload loops and is removed after a successful load), so a transient network hiccup or a stale cached app shell can no longer leave the app unhydrated with an endless loading screen — the issue that used to affect Firefox first loads while Chrome happened to recover.
+  - **Resilient PWA Safe Areas Across Navigation**: The header, fixed footer navigation and mobile carousel all derive their iOS notch/Dynamic Island and home-indicator spacing from the `--safe-top` / `--safe-bottom` custom properties, paired with `apple-mobile-web-app-status-bar-style: black-translucent` so the standalone iOS webview extends behind the status bar instead of stacking `--safe-top` below an opaque native bar. Because some iOS WebKit versions can make `env(safe-area-inset-*)` resolve to `0` across client-side navigations, a `SafeAreaInsets` controller measures the real insets, repairs a missing `viewport-fit=cover` viewport tag, and re-applies the last known per-orientation values after every navigation (while forcing `--safe-top: 0px` if an already-installed iOS WebClip still runs below an opaque status bar). The header therefore never slides under the Dynamic Island and the carousel height (and its page-dot gap) stays stable, while regular browser tabs keep using the native `env()` values.
+  - **Automatic PWA Service Worker Updates**: The service worker (`/sw.js`) is registered with `updateViaCache: 'none'`, checks for updates whenever the app returns to the foreground (`visibilitychange` / `focus`), and treats document navigations as network-first (`cache: 'no-store'`), ensuring new deployments appear immediately without having to force-quit the installed PWA. Its install step precaches only files that actually exist (a single missing URL used to abort the whole install), static fetches are retried once before falling back to the cache, and a cache miss always resolves to a real `Response` instead of `undefined`.
 - **Favorite Locations on Home**:
   - When logged in, favorite locations are displayed as cards directly above the search bar (desktop; on mobile they are presented as the swipeable carousel described above).
   - Collapsed view displays location name, country flag, current temperature, and weather icon/condition with a quick un-favorite action button.
@@ -73,7 +72,7 @@ A progressive weather web application designed for exploring live meteorological
 - **Optimistic Auth**: Favorites render instantly from a local session flag, with background verification and a header sync spinner.
 - **Privacy Policy & Terms of Service**: Dedicated legal routes ([`/privacy`](/privacy) and [`/terms`](/terms)) detailing data protection (minimal retention, Argon2 credential hashing, client-side geolocation consent, GDPR account deletion rights) and service conditions. Both pages support dark mode, responsive typography, and full English, French, and Spanish translations.
 - **Footer Links**: Links to the author's Personal Page (`louisvolant.com`), Portfolio (`louisvolant.com/portfolio`), Privacy Policy, Terms of Service, copyright notice, and the theme toggle share a single compact footer row.
-- **Sitemap & Search Engine Optimization (SEO)**: Dynamically generated [`/sitemap.xml`](/sitemap.xml) via Next.js App Router metadata route covering all public indexable pages (`/`, `/search`, `/register`, `/privacy`, `/terms`) with optimized change frequencies and priorities. Private user portals (`/account`) and internal APIs (`/api/`) are disallowed in `robots.txt` to prevent search engine indexing of authenticated surfaces.
+- **Sitemap & Search Engine Optimization (SEO)**: Dynamically generated [`/sitemap.xml`](/sitemap.xml) served directly by the Hono Worker covering all public indexable pages (`/`, `/search`, `/register`, `/privacy`, `/terms`) with optimized change frequencies and priorities. Private user portals (`/account`) and internal APIs (`/api/`) are disallowed in `robots.txt` to prevent search engine indexing of authenticated surfaces.
 
 ---
 
@@ -108,7 +107,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser. `next dev` proxies the Cloudflare bindings (`DB`, `CACHE`) through `initOpenNextCloudflareForDev()` (configured in `next.config.mjs`), so the local D1/KV emulation is used. To run the real Worker locally instead (closer to production), use:
+Open the local Vite dev server URL with your browser. `@cloudflare/vite-plugin` runs your Worker inside `workerd` with local D1 and KV emulation (`cloudflare.config.ts`) and HMR for the React client. To preview the production bundle locally, use:
 
 ```bash
 npm run preview
@@ -151,7 +150,7 @@ npx playwright test
 
 **Weather and search Edge CDN caching** (`tests/api-cache-headers.spec.ts`): verifies that `/api/onecall`, `/api/forecast`, `/api/search`, and `/api/onecallmonthsummary` return explicit `Cache-Control` headers with `s-maxage` and `stale-while-revalidate` directives to allow Cloudflare CDN edge caching and minimize Worker CPU time.
 
-**Next.js global cache header rules** (`tests/next-config-headers.spec.ts`): verifies that `next.config.mjs` configures immutable caching on static assets, 24-hour edge caching on metadata, and 1-hour Edge CDN caching on pages without clobbering `/api/*` route headers.
+**Static assets cache header rules** (`tests/next-config-headers.spec.ts`): verifies that `public/_headers` configures immutable caching on `/assets/*` hashed chunks and 24-hour edge caching on metadata without clobbering `/api/*` route headers.
 
 **PBKDF2 serverless password hashing** (`tests/password-utils.spec.ts`): verifies that `passwordUtils.ts` uses 30,000 PBKDF2 iterations to bound CPU consumption on Cloudflare Workers single-core isolates while maintaining backward compatibility with legacy 100k hashes.
 
@@ -165,9 +164,9 @@ npx playwright test
 
 **Timezone offset memoization** (`tests/timezone-offset.spec.ts`): verifies that `getTimezoneOffsetSeconds` in `metNorwayService.ts` calculates and memoizes IANA timezone offsets in memory (12h TTL), handles invalid timezones gracefully, and avoids repeated ICU `Date.toLocaleString` CPU costs on weather requests.
 
-**Package dependencies and security overrides integrity** (`tests/dependencies-integrity.spec.ts`): verifies that `package.json` contains no duplicate dependencies between `dependencies` and `devDependencies`, asserts that transitive security overrides (`serialize-javascript`, `deepmerge`) are active, and validates that core frameworks (Next.js 16.4.6+ — the security-patched release — React 19.3.1+, Tailwind CSS 4.3.5+, `@opennextjs/cloudflare` 1.20.16+, and Wrangler 4.158.0+) satisfy modern security and stability requirements.
+**Package dependencies integrity** (`tests/dependencies-integrity.spec.ts`): verifies that `package.json` contains no duplicate dependencies between `dependencies` and `devDependencies`, asserts that Next.js and OpenNext packages are removed, and validates that core frameworks (Vite 8+, Hono 4+, React Router 7+, React 19.3.1+, Tailwind CSS 4.3.5+, `@cloudflare/vite-plugin` 1+, and Wrangler 4.158.0+) satisfy modern security and stability requirements.
 
-**Cloudflare Worker bundle verification** (`tests/worker-bundle.spec.ts`): verifies that `wrangler.toml` targets the correct entrypoint and assets directory, and asserts that `.open-next/worker.js` and `.open-next/assets` are properly compiled and populated by `@opennextjs/cloudflare`.
+**Cloudflare Worker bundle verification** (`tests/worker-bundle.spec.ts`): verifies that `wrangler.toml` targets the `.cloudflare/output/v1/workers/default/` Worker entrypoint and assets directory, and asserts that `bundle/index.mjs` and `assets/` are properly compiled and populated by `@cloudflare/vite-plugin`.
 
 **Language preference persistence & account sync** (`tests/language-sync.spec.ts`): verifies D1 `preferred_language` persistence (`POST /api/language`, `/api/check-auth`, `/api/login`), graceful fallback on unmigrated schemas, IndexedDB `preferences_cache` storage, overwriting untouched default `'en'` with the account's preset on sign-in, and preserving explicit local choices.
 
@@ -175,13 +174,13 @@ npx playwright test
 
 ## Cloudflare Workers Deployment
 
-This app runs on Cloudflare Workers via the OpenNext Cloudflare adapter (`@opennextjs/cloudflare`).
+This app runs natively on Cloudflare Workers as a **Vite + React SPA + Hono API Worker** built with `@cloudflare/vite-plugin` (no Next.js or OpenNext).
 
 ### Architecture
 
-- `open-next.config.ts` configures the `cloudflare-node` worker wrapper with `edge` converter, `fetch` external request proxy, and dummy incremental, tag, and queue caches, plus an external middleware using the `cloudflare-edge` wrapper and `node:crypto` as an edge external.
-- `wrangler.toml` serves `.open-next/worker.js` with static assets from `.open-next/assets` (`ASSETS` binding), `compatibility_date = "2025-04-01"` and `nodejs_compat` flag. `keep_vars = true` preserves dashboard-managed variables on each deploy.
-- `next.config.mjs` sets long-lived immutable caching for `/_next/static/*`, 24-hour edge caching for metadata (`sitemap.xml`, `robots.txt`, `manifest.json`, `favicon.ico`, icons), and 1-hour Cloudflare Edge caching (`s-maxage=3600`) for pre-rendered pages while preserving route-level `Cache-Control` headers on `/api/*` routes.
+- `src/worker.ts` defines the Hono API router (`/api/*` and `/sitemap.xml`), binds Cloudflare D1 (`DB`) and KV (`CACHE`) per request via `AsyncLocalStorage` (`src/lib/cloudflare.ts` and `src/lib/requestContext.ts`), and delegates static/SPA routes to `ASSETS`.
+- `wrangler.toml` and `cloudflare.config.ts` configure `.cloudflare/output/v1/workers/default/bundle/index.mjs` with static assets from `.cloudflare/output/v1/workers/default/assets` (`not_found_handling = "single-page-application"`, `run_worker_first = ["/api/*", "/sitemap.xml"]`), `compatibility_date = "2026-10-12"`, and `nodejs_compat`. `keep_vars = true` preserves dashboard-managed variables on each deploy.
+- `public/_headers` sets long-lived immutable caching for `/assets/*` and 24-hour edge caching for metadata (`robots.txt`, `manifest.json`, icons) while preserving route-level `Cache-Control` headers on `/api/*` routes.
 - Password hashing uses PBKDF2-HMAC-SHA256 through the Web Crypto API (`src/lib/passwordUtils.ts`), stored as `pbkdf2$sha256$<iterations>$<salt>$<hash>`. The iteration count is configured to 30,000 to keep CPU execution bounded (~50ms) on Cloudflare Workers single-core isolates while maintaining dynamic verification for existing 100k hashes. The previous WASM-based `hash-wasm` Argon2id could not run on workerd, which refuses runtime WebAssembly compilation ("Wasm code generation disallowed by embedder"), so every registration failed with a 500.
 - **Native `fetch` everywhere on the server**: all outbound HTTP from API routes and server services must use the native `fetch` — never axios or Node-http-based clients such as node-mailjet. The Node.js http stack can hang on Cloudflare Workers until the runtime cancels the request ("Worker's code had hung"). This now covers the MET Norway service (`metNorwayService.ts`), the Open-Meteo day/month summary service (`oneCallService.ts`, used by `/api/onecallmonthsummary` and the cron scheduler), the Open-Meteo geocoding cache lookup in `/api/search`, and Mailjet password-reset emails (native `fetch` to `api.mailjet.com` with Basic auth, best-effort so a Mailjet outage never leaks account existence). Slow upstreams are bounded with `AbortSignal.timeout`.
 - **Data storage is Cloudflare D1 + KV — no TCP database driver**:
@@ -262,11 +261,11 @@ and call `env.AUTH_RATE_LIMITER.limit({ key: clientIp })` at the top of the auth
 ### Commands
 
 ```bash
-# Next.js production build
+# Vite production build (client + Cloudflare Worker bundle)
 npm run build
 
-# Build the Cloudflare Worker bundle (Next.js build + OpenNext bundling)
-npm run build:worker
+# Local preview in workerd
+npm run preview
 
 # Run the built Worker locally with local D1/KV bindings
 npm run preview
@@ -275,7 +274,7 @@ npm run preview
 npm run deploy
 ```
 
-The Cloudflare dashboard build command must run the OpenNext bundling step: use `npm run build:worker` as the build command with `npx wrangler deploy` as the deploy command.
+The Cloudflare dashboard build command must run `npm run build` with `npx wrangler deploy` as the deploy command.
 
 ### Known follow-ups
 

@@ -125,7 +125,7 @@ test.describe('UI Navigation and Interactions', () => {
 
     // The spacer must reserve at least the bar's height (including the safe area).
     const spacerHeight = await page
-      .locator('body > div[aria-hidden="true"]')
+      .locator('#root > div > div[aria-hidden="true"]')
       .last()
       .evaluate((el) => el.getBoundingClientRect().height);
     expect(spacerHeight).toBeGreaterThanOrEqual(geometry!.navHeight);
@@ -259,7 +259,7 @@ test.describe('UI Navigation and Interactions', () => {
     const idbResult = await page.evaluate(async () => {
       const dbName = 'sun_over_the_cloud_pwa_db';
       return new Promise<{ success: boolean; hasStores: boolean }>((resolve) => {
-        const req = window.indexedDB.open(dbName, 1);
+        const req = window.indexedDB.open(dbName);
         req.onupgradeneeded = (e) => {
           const db = (e.target as IDBOpenDBRequest).result;
           if (!db.objectStoreNames.contains('weather_cache')) {
@@ -370,14 +370,13 @@ test.describe('UI Navigation and Interactions', () => {
     await expect.poll(() => consoleMessages.some((m) => m.includes('formatCurrentTime:'))).toBe(true);
   });
 
-  test('Service worker (/sw.js) uses network-first with no-store for navigations and Next.js RSC payloads', async ({
+  test('Service worker (/sw.js) uses network-first with no-store for navigations', async ({
     request,
   }) => {
     const res = await request.get('/sw.js');
     expect(res.status()).toBe(200);
     const swText = await res.text();
-    expect(swText).toContain("url.searchParams.has('_rsc')");
-    expect(swText).toContain("request.headers.get('RSC') === '1'");
+    expect(swText).toContain("request.mode === 'navigate'");
     expect(swText).toContain("fetch(request, { cache: 'no-store' })");
   });
 });

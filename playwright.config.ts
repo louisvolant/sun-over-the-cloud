@@ -20,7 +20,7 @@ export default defineConfig({
     {
       // Main e2e server: the explicit test flag lets journeys that use
       // @example.com pass the registration email policy.
-      command: 'npm run start',
+      command: 'npx wrangler dev --port 3000 --var E2E:1 --var SESSION_COOKIE_KEY:test-e2e-session-secret',
       port: 3000,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,
@@ -29,7 +29,7 @@ export default defineConfig({
     {
       // Strict server without the e2e bypass, used by the security tests that
       // must exercise the real production-mode email policy.
-      command: 'npm run start -- -p 3001',
+      command: 'npx wrangler dev --port 3001 --var E2E:0 --var SESSION_COOKIE_KEY:test-e2e-session-secret',
       port: 3001,
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,

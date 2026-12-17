@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { login } from '@/lib/login_api';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -17,7 +17,7 @@ export default function LoginModal({ isOpen, setIsOpen }: LoginModalProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const { setIsAuthenticated } = useAuth();
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t } = useLanguage();
 
   const handleGoogleLogin = () => {
@@ -31,7 +31,7 @@ export default function LoginModal({ isOpen, setIsOpen }: LoginModalProps) {
       const data = await login(username, password);
       setIsOpen(false);
       setIsAuthenticated(true, data?.preferredLanguage ?? null);
-      router.push('/account');
+      navigate('/account');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message); // Use the backend's error message if available

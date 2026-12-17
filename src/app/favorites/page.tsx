@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { List, ChevronRight, Loader2, Star } from 'lucide-react';
 import { FavoriteLocation } from '@/lib/types';
 import { getFavorites } from '@/lib/account_api';
@@ -83,7 +83,7 @@ function FavoriteListRow({ favorite, onSelect }: FavoriteListRowProps) {
  * and navigates back to `/` with the carousel focused directly on that location.
  */
 export default function FavoritesListPage() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t } = useLanguage();
   const { isAuthenticated, isSyncing } = useAuth();
   const [favorites, setFavorites] = useState<FavoriteLocation[]>([]);
@@ -111,13 +111,13 @@ export default function FavoritesListPage() {
 
   useEffect(() => {
     if (!isSyncing && !isAuthenticated) {
-      router.replace('/');
+      navigate('/', { replace: true });
       return;
     }
     if (isAuthenticated) {
       loadFavorites();
     }
-  }, [isAuthenticated, isSyncing, loadFavorites, router]);
+  }, [isAuthenticated, isSyncing, loadFavorites, navigate]);
 
   const handleSelectFavorite = (favorite: FavoriteLocation) => {
     try {
@@ -134,7 +134,7 @@ export default function FavoritesListPage() {
     } catch (e) {
       debugLog('Failed to store pending favorite selection:', e);
     }
-    router.push('/');
+    navigate('/');
   };
 
   return (

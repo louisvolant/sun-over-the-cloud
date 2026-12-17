@@ -1,7 +1,7 @@
 // src/app/privacy/page.tsx
 'use client';
 
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
 import { ShieldCheck, ArrowLeft, Cookie, Server, Database, UserCheck, HelpCircle } from 'lucide-react';
 
@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
         {/* Back Link */}
         <div className="mb-6">
           <Link
-            href="/"
+            to="/"
             className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />

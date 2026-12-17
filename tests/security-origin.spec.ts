@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { NextRequest } from 'next/server';
 import { assertSameOrigin } from '@/lib/origin';
 
 function makeRequest(options: {
@@ -14,7 +13,7 @@ function makeRequest(options: {
   if (options.referer !== undefined) headers.set('referer', options.referer);
   if (options.host !== undefined) headers.set('host', options.host);
   if (options.forwardedHost !== undefined) headers.set('x-forwarded-host', options.forwardedHost);
-  return new NextRequest(options.url || 'https://sunoverthe.cloud/api/register', {
+  return new Request(options.url || 'https://sunoverthe.cloud/api/register', {
     method: 'POST',
     headers,
   });

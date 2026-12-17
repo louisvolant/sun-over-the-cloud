@@ -1,6 +1,10 @@
 // src/lib/session.ts
-import { cookies } from 'next/headers';
 import crypto from 'crypto';
+import {
+  formatSetCookieHeader,
+  getRequestCookie,
+  queueSetCookieHeader,
+} from './requestContext';
 
 const COOKIE_NAME = 'session';
 export const SESSION_DURATION_DAYS = 30;
@@ -89,8 +93,7 @@ export function verifyToken(token: string): SessionPayload | null {
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   try {
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get(COOKIE_NAME)?.value;
+    const sessionCookie = getRequestCookie(COOKIE_NAME);
     if (!sessionCookie) return null;
 
     // Decode URL-encoded cookie if necessary
@@ -121,13 +124,6 @@ export async function getSessionUser(): Promise<SessionUser | null> {
  * Set or refresh the session cookie for a logged-in user with a 30-day lifetime.
  */
 export async function setSessionUser(user: SessionUser): Promise<void> {
-  let cookieStore;
-  try {
-    cookieStore = await cookies();
-  } catch {
-    // Graceful fallback outside Next.js request store (e.g. unit tests)
-    return;
-  }
   const payload: SessionPayload = {
     user: {
       id: user.id.toString(),
@@ -139,19 +135,28 @@ export async function setSessionUser(user: SessionUser): Promise<void> {
   const payloadStr = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signedToken = signPayload(payloadStr);
 
-  cookieStore.set(COOKIE_NAME, signedToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_DURATION_SEC,
-  });
+  queueSetCookieHeader(
+    formatSetCookieHeader(COOKIE_NAME, signedToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: SESSION_DURATION_SEC,
+    })
+  );
 }
 
 /**
  * Clear the session cookie on logout.
  */
 export async function clearSession(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
+  queueSetCookieHeader(
+    formatSetCookieHeader(COOKIE_NAME, '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    })
+  );
 }

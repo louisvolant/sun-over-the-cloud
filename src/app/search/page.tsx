@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, Star, Loader2, X } from 'lucide-react';
 import SearchDisplay from '../components/SearchDisplay';
 import { addFavorite } from '@/lib/account_api';
@@ -36,7 +36,7 @@ import { debugLog } from '@/lib/logger';
  * authenticated) via the pending-selection hand-off.
  */
 export default function SearchPage() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t } = useLanguage();
   const { isAuthenticated } = useAuth();
 
@@ -62,7 +62,7 @@ export default function SearchPage() {
           location_name: location.name,
         })
       );
-      router.push('/');
+      navigate('/');
       return;
     }
     // Logged-in users: show the location below the search with add/clear actions.

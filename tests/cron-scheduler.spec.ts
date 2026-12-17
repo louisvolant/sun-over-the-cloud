@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { GET as cronRoute } from '@/app/api/cron/scheduler/route';
 import { setTestEnv, AppEnv, D1Database, D1PreparedStatement, D1Result, KVNamespace } from '@/lib/cloudflare';
-import { NextRequest } from 'next/server';
 
 function createMockCronEnv(favorites: Array<{ location_name: string; latitude: number; longitude: number }>) {
   const db: D1Database = {
@@ -64,7 +63,7 @@ test.describe('Cron Scheduler Chunking and Batching', () => {
     const { env } = createMockCronEnv([]);
     setTestEnv(env);
 
-    const req = new NextRequest('http://localhost:3000/api/cron/scheduler', {
+    const req = new Request('http://localhost:3000/api/cron/scheduler', {
       headers: { Origin: 'http://localhost:3000' },
     });
 
@@ -102,7 +101,7 @@ test.describe('Cron Scheduler Chunking and Batching', () => {
     setTestEnv(env);
 
     // Request with limit=2, offset=0
-    const req1 = new NextRequest('http://localhost:3000/api/cron/scheduler?limit=2&offset=0', {
+    const req1 = new Request('http://localhost:3000/api/cron/scheduler?limit=2&offset=0', {
       headers: { Origin: 'http://localhost:3000' },
     });
 
@@ -117,7 +116,7 @@ test.describe('Cron Scheduler Chunking and Batching', () => {
     expect(body1.summary.successes).toBe(2);
 
     // Second batch with limit=2, offset=2
-    const req2 = new NextRequest('http://localhost:3000/api/cron/scheduler?limit=2&offset=2', {
+    const req2 = new Request('http://localhost:3000/api/cron/scheduler?limit=2&offset=2', {
       headers: { Origin: 'http://localhost:3000' },
     });
 
@@ -131,7 +130,7 @@ test.describe('Cron Scheduler Chunking and Batching', () => {
     expect(body2.pagination.hasMore).toBe(true);
 
     // Beyond range: offset=6
-    const req3 = new NextRequest('http://localhost:3000/api/cron/scheduler?limit=2&offset=6', {
+    const req3 = new Request('http://localhost:3000/api/cron/scheduler?limit=2&offset=6', {
       headers: { Origin: 'http://localhost:3000' },
     });
 
@@ -156,7 +155,7 @@ test.describe('Cron Scheduler Bearer Authentication', () => {
 
     // The Playwright runner runs with NODE_ENV=test: no secret configured,
     // the endpoint keeps working for local runs and existing tests.
-    const res = await cronRoute(new NextRequest('http://localhost:3000/api/cron/scheduler'));
+    const res = await cronRoute(new Request('http://localhost:3000/api/cron/scheduler'));
     expect(res.status).toBe(200);
   });
 
@@ -165,19 +164,19 @@ test.describe('Cron Scheduler Bearer Authentication', () => {
     const { env } = createMockCronEnv([]);
     setTestEnv(env);
 
-    const noHeader = await cronRoute(new NextRequest('http://localhost:3000/api/cron/scheduler'));
+    const noHeader = await cronRoute(new Request('http://localhost:3000/api/cron/scheduler'));
     expect(noHeader.status).toBe(401);
     expect((await noHeader.json()).error).toBe('unauthorized');
 
     const wrongToken = await cronRoute(
-      new NextRequest('http://localhost:3000/api/cron/scheduler', {
+      new Request('http://localhost:3000/api/cron/scheduler', {
         headers: { Authorization: 'Bearer not-the-configured-secret' },
       })
     );
     expect(wrongToken.status).toBe(401);
 
     const malformed = await cronRoute(
-      new NextRequest('http://localhost:3000/api/cron/scheduler', {
+      new Request('http://localhost:3000/api/cron/scheduler', {
         headers: { Authorization: cronSecretHeaderVariant() },
       })
     );
@@ -190,7 +189,7 @@ test.describe('Cron Scheduler Bearer Authentication', () => {
     setTestEnv(env);
 
     const res = await cronRoute(
-      new NextRequest('http://localhost:3000/api/cron/scheduler', {
+      new Request('http://localhost:3000/api/cron/scheduler', {
         headers: { Authorization: 'Bearer cron-secret-value-0123456789' },
       })
     );

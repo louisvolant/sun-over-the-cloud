@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { register } from '@/lib/login_api';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function Register() {
@@ -13,7 +13,7 @@ export default function Register() {
   const [usernameError, setUsernameError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t } = useLanguage();
 
   // Validation rules
@@ -57,7 +57,7 @@ export default function Register() {
 
     try {
       await register(username, email, password);
-      router.push('/account');
+      navigate('/account');
     } catch (err: unknown) {
       // Handle the error with type checking
       if (err instanceof Error && 'response' in err) {

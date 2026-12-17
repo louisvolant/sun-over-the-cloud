@@ -1,5 +1,5 @@
 // src/lib/cloudflare.ts
-import { getCloudflareContext } from '@opennextjs/cloudflare';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
  * Minimal D1 typings. We declare only the surface this app uses so we do not
@@ -39,36 +39,31 @@ export interface AppEnv {
 }
 
 let testEnvOverride: AppEnv | null = null;
+const envStorage = new AsyncLocalStorage<AppEnv>();
 
 export function setTestEnv(env: AppEnv | null): void {
   testEnvOverride = env;
 }
 
 /**
+ * Run a request handler with the Cloudflare Worker bindings bound to the async context.
+ */
+export function runWithEnv<T>(env: AppEnv, fn: () => T): T {
+  return envStorage.run(env, fn);
+}
+
+/**
  * Returns the Cloudflare bindings for the current request.
- *
- * Bindings exist only when the app runs on Workers (production or the OpenNext
- * dev/preview proxy). Under a plain `next start` they are absent, so callers get
- * a clear error and can degrade gracefully instead of throwing an opaque one.
  */
 export function getEnv(): AppEnv {
   if (testEnvOverride) {
     return testEnvOverride;
   }
 
-  let context;
-  try {
-    context = getCloudflareContext();
-  } catch (err) {
-    throw new Error(
-      `Cloudflare bindings unavailable: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-
-  const env = context.env as unknown as Partial<AppEnv>;
-  if (!env.DB || !env.CACHE) {
+  const env = envStorage.getStore();
+  if (!env || !env.DB || !env.CACHE) {
     throw new Error('Cloudflare D1/KV bindings are not configured (missing DB or CACHE binding)');
   }
 
-  return env as AppEnv;
+  return env;
 }

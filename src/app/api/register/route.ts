@@ -1,5 +1,4 @@
 // src/app/api/register/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { createUser, findUserByUsernameOrEmail } from '@/lib/data';
 import { hashPassword } from '@/lib/passwordUtils';
 import { setSessionUser } from '@/lib/session';
@@ -22,7 +21,7 @@ const validateInput = (username?: string, email?: string, password?: string): st
   return validatePasswordStrength(password);
 };
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
@@ -31,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     const validationError = validateInput(username, email, password);
     if (validationError) {
-      return NextResponse.json({ error: validationError }, { status: 400 });
+      return Response.json({ error: validationError }, { status: 400 });
     }
 
     // Normalize before the domain policy and the duplicate lookup so casing and
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest) {
     if (!isEmailDomainPolicyBypassed() && isDisallowedEmailDomain(normalizedEmail)) {
       // Generic message on purpose: do not help bots discover which domains
       // are blocked.
-      return NextResponse.json({ error: 'Please use a real email address.' }, { status: 400 });
+      return Response.json({ error: 'Please use a real email address.' }, { status: 400 });
     }
 
     const existingUser = await findUserByUsernameOrEmail(username, normalizedEmail);
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
       } else if (existingUser.email.toLowerCase() === normalizedEmail) {
         errorMessage = 'Email already exists';
       }
-      return NextResponse.json({ error: errorMessage }, { status: 409 });
+      return Response.json({ error: errorMessage }, { status: 409 });
     }
 
     const hashedPassword = await hashPassword(password);
@@ -64,9 +63,9 @@ export async function POST(request: NextRequest) {
       username,
     });
 
-    return NextResponse.json({ success: true });
+    return Response.json({ success: true });
   } catch (err: unknown) {
     console.error('Registration failed:', err);
-    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+    return Response.json({ error: 'Server error' }, { status: 500 });
   }
 }

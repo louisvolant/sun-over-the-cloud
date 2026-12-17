@@ -1,6 +1,6 @@
 // src/app/api/auth/callback/google/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { formatSetCookieHeader } from '@/lib/requestContext';
 import { createUser, findUserByEmail, updateUserLastLoginAt } from '@/lib/data';
 import { hashPassword } from '@/lib/passwordUtils';
 import { setSessionUser } from '@/lib/session';
@@ -28,28 +28,43 @@ const generateStrongPassword = () => {
  * cookie APIs (rather than `next/headers`) keeps the route testable when
  * invoked directly, with identical behavior in production.
  */
-function redirectClearingTx(url: string): NextResponse {
-  const response = NextResponse.redirect(url);
-  response.cookies.set(OAUTH_TX_COOKIE_NAME, '', {
-    ...OAUTH_TX_COOKIE_OPTIONS,
-    maxAge: 0,
-  });
-  return response;
+function readCookieFromHeader(cookieHeader: string | null, name: string): string | undefined {
+  if (!cookieHeader) return undefined;
+  for (const pair of cookieHeader.split(';')) {
+    const eqIdx = pair.indexOf('=');
+    if (eqIdx === -1) continue;
+    if (pair.slice(0, eqIdx).trim() === name) {
+      return pair.slice(eqIdx + 1).trim();
+    }
+  }
+  return undefined;
 }
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
+function redirectClearingTx(url: string): Response {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: url,
+      'Set-Cookie': formatSetCookieHeader(OAUTH_TX_COOKIE_NAME, '', {
+        ...OAUTH_TX_COOKIE_OPTIONS,
+        maxAge: 0,
+      }),
+    },
+  });
+}
+
+export async function GET(request: Request) {
+  const { searchParams, origin: frontendUrl } = new URL(request.url);
   const code = searchParams.get('code');
   const state = searchParams.get('state');
-  const frontendUrl = request.nextUrl.origin;
 
   if (!code) {
-    return NextResponse.redirect(`${frontendUrl}?error=missing_code`);
+    return Response.redirect(`${frontendUrl}/?error=missing_code`, 302);
   }
 
   let tx: OAuthTransaction | null = null;
   try {
-    const rawTx = request.cookies.get(OAUTH_TX_COOKIE_NAME)?.value;
+    const rawTx = readCookieFromHeader(request.headers.get('cookie'), OAUTH_TX_COOKIE_NAME);
     if (rawTx) {
       // Tolerate both raw and percent-encoded cookie values.
       tx = JSON.parse(decodeURIComponent(rawTx)) as OAuthTransaction;
@@ -62,7 +77,7 @@ export async function GET(request: NextRequest) {
   // the flow with. Anything else (missing cookie, foreign state) is
   // rejected before any outbound call.
   if (!tx || !tx.codeVerifier || !isStateMatch(tx.state, state)) {
-    return redirectClearingTx(`${frontendUrl}?error=state_mismatch`);
+    return redirectClearingTx(`${frontendUrl}/?error=state_mismatch`);
   }
 
   try {
@@ -98,7 +113,7 @@ export async function GET(request: NextRequest) {
     // Never provision an account from an address Google has not verified:
     // an unverified email could be anyone's claim on that mailbox.
     if (verified_email === false) {
-      return redirectClearingTx(`${frontendUrl}?error=email_not_verified`);
+      return redirectClearingTx(`${frontendUrl}/?error=email_not_verified`);
     }
 
     // D1 answers every query at the edge: no connection, no socket, no timeout.
@@ -124,9 +139,9 @@ export async function GET(request: NextRequest) {
       username: userData.username,
     });
 
-    return redirectClearingTx(frontendUrl);
+    return redirectClearingTx(`${frontendUrl}/`);
   } catch (error: unknown) {
     console.error('Google OAuth error:', error);
-    return redirectClearingTx(`${frontendUrl}?error=oauth_failed`);
+    return redirectClearingTx(`${frontendUrl}/?error=oauth_failed`);
   }
 }

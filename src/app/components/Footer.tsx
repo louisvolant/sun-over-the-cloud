@@ -2,7 +2,7 @@
 'use client';
 
 import { Fragment } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { externalLinks } from './links';
 import { useTheme } from './ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -17,26 +17,26 @@ export default function Footer() {
       <div className="container mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 text-center text-gray-600 dark:text-gray-300">
         {externalLinks.map((link) => (
           <Fragment key={link.href}>
-            <Link
+            <a
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-gray-800 dark:hover:text-gray-100"
             >
               {link.label}
-            </Link>
+            </a>
             <span className="text-gray-400 dark:text-gray-500">|</span>
           </Fragment>
         ))}
         <Link
-          href="/privacy"
+          to="/privacy"
           className="hover:text-gray-800 dark:hover:text-gray-100"
         >
           {t('footer_privacy')}
         </Link>
         <span className="text-gray-400 dark:text-gray-500">|</span>
         <Link
-          href="/terms"
+          to="/terms"
           className="hover:text-gray-800 dark:hover:text-gray-100"
         >
           {t('footer_terms')}

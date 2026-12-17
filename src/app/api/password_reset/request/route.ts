@@ -1,5 +1,4 @@
 // src/app/api/password_reset/request/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { createResetToken, findUserByEmail } from '@/lib/data';
 import { generateResetToken, hashResetToken } from '@/lib/resetToken';
 import { assertSameOrigin } from '@/lib/origin';
@@ -7,14 +6,14 @@ import { assertSameOrigin } from '@/lib/origin';
 const MAILJET_API_URL = 'https://api.mailjet.com/v3.1/send';
 const EMAIL_TIMEOUT_MS = 10_000;
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
   try {
     const { email } = await request.json();
     if (!email) {
-      return NextResponse.json({ success: true });
+      return Response.json({ success: true });
     }
 
     // Dev comment: the DB lookup intentionally stays first — checking that the
@@ -26,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     // Always return success to prevent email enumeration
     if (!user) {
-      return NextResponse.json({ success: true });
+      return Response.json({ success: true });
     }
 
     const token = generateResetToken();
@@ -38,7 +37,7 @@ export async function POST(request: NextRequest) {
     await createResetToken({ userId: user._id, tokenHash: hashResetToken(token), expiresAt });
 
     if (process.env.MAILJET_API_KEY && process.env.MAILJET_API_SECRET) {
-      const frontendUrl = process.env.FRONTEND_URL || request.nextUrl.origin;
+      const frontendUrl = process.env.FRONTEND_URL || new URL(request.url).origin;
       const resetUrl = `${frontendUrl}/passwordrenew?token=${token}`;
 
       // Use native fetch instead of node-mailjet: the library relies on the
@@ -80,9 +79,9 @@ export async function POST(request: NextRequest) {
 
     // Always report success even if the email could not be sent, so the
     // endpoint never reveals whether the account exists.
-    return NextResponse.json({ success: true });
+    return Response.json({ success: true });
   } catch (err: unknown) {
     console.error('Error in password reset request:', err);
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
+    return Response.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
 }

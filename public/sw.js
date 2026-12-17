@@ -8,7 +8,7 @@
 //   atomic, so a single 404 used to make the whole install fail.
 // - Static assets are served cache-first (their filenames are content-hashed),
 //   with a network fallback that is retried once before giving up.
-const CACHE_NAME = 'sun-over-the-cloud-v3';
+const CACHE_NAME = 'sun-over-the-cloud-v4';
 const MAX_CACHE_ENTRIES = 300;
 const PRECACHE_ASSETS = ['/manifest.json', '/icon.png', '/icon.svg'];
 
@@ -73,21 +73,16 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Treat document navigations AND Next.js App Router RSC payloads as
-  // network-first with cache: 'no-store' so deployed UI updates are reflected
-  // immediately without needing to kill and restart the installed PWA.
-  const isRscRequest =
-    url.searchParams.has('_rsc') ||
-    request.headers.get('RSC') === '1' ||
-    request.headers.get('Next-Router-Prefetch') === '1';
+  // Treat document navigations as network-first with cache: 'no-store' so
+  // deployed UI updates are reflected immediately without force-quitting the PWA.
   const isNavigation = request.mode === 'navigate';
 
-  if (isNavigation || isRscRequest) {
+  if (isNavigation) {
     event.respondWith(
       (async () => {
         try {
           const response = await fetch(request, { cache: 'no-store' });
-          if (response && response.ok && isNavigation) {
+          if (response && response.ok) {
             const copy = response.clone();
             event.waitUntil(
               caches
@@ -98,23 +93,19 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         } catch (error) {
-          const cached =
-            (await caches.match(request)) || (isNavigation ? await caches.match('/') : undefined);
+          const cached = (await caches.match(request)) || (await caches.match('/'));
           if (cached) return cached;
-          if (isNavigation) {
-            return new Response(OFFLINE_HTML, {
-              status: 503,
-              headers: { 'Content-Type': 'text/html; charset=utf-8' },
-            });
-          }
-          return Response.error();
+          return new Response(OFFLINE_HTML, {
+            status: 503,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
         }
       })()
     );
     return;
   }
 
-  // Static assets (icons, hashed /_next/static/* chunks, fonts): cache-first.
+  // Static assets (icons, hashed /assets/* chunks, fonts): cache-first.
   event.respondWith(
     (async () => {
       const cached = await caches.match(request);

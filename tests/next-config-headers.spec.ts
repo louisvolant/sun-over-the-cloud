@@ -2,21 +2,21 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 
-test.describe('Next.js Config Cache-Control Rules', () => {
-  test('defines optimized Edge CDN cache headers without overriding API routes', () => {
-    const configPath = path.resolve(process.cwd(), 'next.config.mjs');
-    const source = fs.readFileSync(configPath, 'utf8');
+test.describe('Cloudflare Static Assets Cache-Control Rules', () => {
+  test('defines optimized Edge CDN cache headers in public/_headers without overriding API routes', () => {
+    const headersPath = path.resolve(process.cwd(), 'public', '_headers');
+    const source = fs.readFileSync(headersPath, 'utf8');
 
-    // 1. Static chunks rule
-    expect(source).toContain("source: '/_next/static/(.*)'");
-    expect(source).toContain("public, max-age=31536000, immutable");
+    // 1. Immutable hashed Vite chunks rule
+    expect(source).toContain('/assets/*');
+    expect(source).toContain('public, max-age=31536000, immutable');
 
-    // 2. Metadata assets rule (sitemap, robots, manifest, icons)
-    expect(source).toContain("sitemap\\\\.xml|robots\\\\.txt|manifest\\\\.json");
-    expect(source).toContain("s-maxage=86400");
+    // 2. Metadata assets rule (manifest, robots, icons)
+    expect(source).toContain('/manifest.json');
+    expect(source).toContain('/robots.txt');
+    expect(source).toContain('s-maxage=86400');
 
-    // 3. Page documents rule (excludes api/ and sw.js, enables Edge caching with s-maxage)
-    expect(source).toContain("api/|sitemap\\\\.xml");
-    expect(source).toContain("max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+    // 3. API routes are never overridden by _headers
+    expect(source).not.toContain('/api/*');
   });
 });

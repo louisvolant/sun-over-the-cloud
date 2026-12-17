@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { NextRequest } from 'next/server';
 import { generateResetToken, hashResetToken } from '@/lib/resetToken';
 import { setTestEnv, AppEnv, D1Database, D1PreparedStatement, D1Result, KVNamespace } from '@/lib/cloudflare';
 import { POST as resetRoute } from '@/app/api/password_reset/reset/route';
@@ -110,7 +109,7 @@ test.describe('Password reset endpoints (hashed tokens, shared password policy)'
     setTestEnv(env);
 
     const res = await resetRoute(
-      new NextRequest('http://localhost:3000/api/password_reset/reset', {
+      new Request('http://localhost:3000/api/password_reset/reset', {
         method: 'POST',
         body: JSON.stringify({ token, newpassword: VALID_NEW_PASSWORD }),
       })
@@ -131,7 +130,7 @@ test.describe('Password reset endpoints (hashed tokens, shared password policy)'
     // An attacker with a copy of the database sees token_hash, not the
     // emailed raw token: presenting it back must fail.
     const res = await resetRoute(
-      new NextRequest('http://localhost:3000/api/password_reset/reset', {
+      new Request('http://localhost:3000/api/password_reset/reset', {
         method: 'POST',
         body: JSON.stringify({ token: stored.row.token_hash, newpassword: VALID_NEW_PASSWORD }),
       })
@@ -147,7 +146,7 @@ test.describe('Password reset endpoints (hashed tokens, shared password policy)'
     setTestEnv(env);
 
     const unknown = await resetRoute(
-      new NextRequest('http://localhost:3000/api/password_reset/reset', {
+      new Request('http://localhost:3000/api/password_reset/reset', {
         method: 'POST',
         body: JSON.stringify({ token: generateResetToken(), newpassword: VALID_NEW_PASSWORD }),
       })
@@ -163,7 +162,7 @@ test.describe('Password reset endpoints (hashed tokens, shared password policy)'
     setTestEnv(env);
 
     const res = await resetRoute(
-      new NextRequest('http://localhost:3000/api/password_reset/reset', {
+      new Request('http://localhost:3000/api/password_reset/reset', {
         method: 'POST',
         body: JSON.stringify({ token, newpassword: 'short' }),
       })
@@ -181,13 +180,13 @@ test.describe('Password reset endpoints (hashed tokens, shared password policy)'
     setTestEnv(env);
 
     const valid = await verifyRoute(
-      new NextRequest(`http://localhost:3000/api/password_reset/verify?token=${token}`)
+      new Request(`http://localhost:3000/api/password_reset/verify?token=${token}`)
     );
     expect(valid.status).toBe(200);
     expect((await valid.json()).success).toBe(true);
 
     const invalid = await verifyRoute(
-      new NextRequest(`http://localhost:3000/api/password_reset/verify?token=${stored.row.token_hash}`)
+      new Request(`http://localhost:3000/api/password_reset/verify?token=${stored.row.token_hash}`)
     );
     const invalidBody = await invalid.json();
     expect(invalidBody.success).toBe(false);

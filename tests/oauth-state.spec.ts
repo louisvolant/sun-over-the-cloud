@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { NextRequest } from 'next/server';
 import {
   createOAuthTransaction,
   codeChallengeS256,
@@ -91,7 +90,7 @@ test.describe('Google login route', () => {
   test('redirects home with an explicit error when Google is not configured', async () => {
     delete process.env.GOOGLE_CLIENT_ID;
 
-    const res = await googleLoginRoute(new NextRequest('http://localhost:3000/api/auth/google'));
+    const res = await googleLoginRoute(new Request('http://localhost:3000/api/auth/google'));
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.headers.get('location')).toBe('http://localhost:3000/?error=oauth_not_configured');
   });
@@ -99,7 +98,7 @@ test.describe('Google login route', () => {
   test('redirects to Google with the transaction bound in an httpOnly cookie', async () => {
     process.env.GOOGLE_CLIENT_ID = 'client-id-123';
 
-    const res = await googleLoginRoute(new NextRequest('http://localhost:3000/api/auth/google'));
+    const res = await googleLoginRoute(new Request('http://localhost:3000/api/auth/google'));
     expect(res.status).toBeGreaterThanOrEqual(300);
 
     const location = new URL(res.headers.get('location') || '');
@@ -108,12 +107,13 @@ test.describe('Google login route', () => {
 
     // The transaction cookie carries the state echoed by Google and the
     // PKCE verifier never exposed in the URL.
-    const txCookie = res.cookies.get(OAUTH_TX_COOKIE_NAME);
-    expect(txCookie).toBeDefined();
-    expect(txCookie?.httpOnly).toBe(true);
-    expect(txCookie?.maxAge).toBe(OAUTH_TX_MAX_AGE_SEC);
+    const setCookie = res.headers.get('set-cookie') || '';
+    expect(setCookie).toContain(`${OAUTH_TX_COOKIE_NAME}=`);
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain(`Max-Age=${OAUTH_TX_MAX_AGE_SEC}`);
 
-    const tx = JSON.parse(decodeURIComponent(txCookie!.value)) as {
+    const rawValue = setCookie.split(';')[0].slice(`${OAUTH_TX_COOKIE_NAME}=`.length);
+    const tx = JSON.parse(decodeURIComponent(rawValue)) as {
       state: string;
       codeVerifier: string;
     };
@@ -126,7 +126,7 @@ test.describe('Google login route', () => {
 test.describe('Google callback route (state gate, no upstream calls)', () => {
   test('rejects a callback without a transaction cookie before any upstream call', async () => {
     const res = await googleCallbackRoute(
-      new NextRequest('http://localhost:3000/api/auth/callback/google?code=valid_code&state=anything')
+      new Request('http://localhost:3000/api/auth/callback/google?code=valid_code&state=anything')
     );
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.headers.get('location')).toBe('http://localhost:3000/?error=state_mismatch');
@@ -136,7 +136,7 @@ test.describe('Google callback route (state gate, no upstream calls)', () => {
     const tx = createOAuthTransaction();
     const attackerState = createOAuthTransaction().state;
     const res = await googleCallbackRoute(
-      new NextRequest(
+      new Request(
         `http://localhost:3000/api/auth/callback/google?code=valid_code&state=${encodeURIComponent(attackerState)}`,
         { headers: { Cookie: `${OAUTH_TX_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(tx))}` } }
       )
@@ -145,7 +145,8 @@ test.describe('Google callback route (state gate, no upstream calls)', () => {
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.headers.get('location')).toBe('http://localhost:3000/?error=state_mismatch');
     // Single-use: the browser is told to drop the transaction cookie.
-    const cleared = res.cookies.get(OAUTH_TX_COOKIE_NAME);
-    expect(cleared?.maxAge).toBe(0);
+    const cleared = res.headers.get('set-cookie') || '';
+    expect(cleared).toContain(`${OAUTH_TX_COOKIE_NAME}=`);
+    expect(cleared).toContain('Max-Age=0');
   });
 });

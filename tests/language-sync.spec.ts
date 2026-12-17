@@ -9,7 +9,6 @@ import { setTestEnv, AppEnv, D1Database, D1PreparedStatement, D1Result, KVNamesp
 import { POST as languageRoute } from '@/app/api/language/route';
 import { POST as loginRoute } from '@/app/api/login/route';
 import { hashPassword } from '@/lib/passwordUtils';
-import { NextRequest } from 'next/server';
 
 interface StoredUser {
   id: string;
@@ -178,7 +177,7 @@ test.describe('Language persistence (D1 account + IndexedDB)', () => {
     expect(created.preferred_language).toBeNull();
 
     // Unauthenticated request to /api/language is rejected with 401
-    const unauthReq = new NextRequest('http://localhost:3000/api/language', {
+    const unauthReq = new Request('http://localhost:3000/api/language', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' },
       body: JSON.stringify({ language: 'fr' }),
@@ -194,7 +193,7 @@ test.describe('Language persistence (D1 account + IndexedDB)', () => {
     expect(fetched?.preferred_language).toBe('fr');
 
     // /api/login returns preferredLanguage
-    const loginReq = new NextRequest('http://localhost:3000/api/login', {
+    const loginReq = new Request('http://localhost:3000/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' },
       body: JSON.stringify({ username: 'languser1@example.com', password: 'StrongPass123!' }),

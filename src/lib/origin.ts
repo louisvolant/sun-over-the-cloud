@@ -1,10 +1,9 @@
 // src/lib/origin.ts
-import { NextRequest, NextResponse } from 'next/server';
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 function invalidOrigin() {
-  return NextResponse.json({ error: 'invalid_origin' }, { status: 403 });
+  return Response.json({ error: 'invalid_origin' }, { status: 403 });
 }
 
 function normalizeHostname(hostname: string): string {
@@ -54,7 +53,7 @@ function configuredSiteHostnames(): string[] {
   return hostnames;
 }
 
-function requestHostnames(request: NextRequest): string[] {
+function requestHostnames(request: Request): string[] {
   const hostnames: string[] = [];
 
   const forwardedHost = request.headers.get('x-forwarded-host');
@@ -71,10 +70,10 @@ function requestHostnames(request: NextRequest): string[] {
   }
 
   try {
-    const nextHost = normalizeHostname(request.nextUrl.hostname);
-    if (nextHost) hostnames.push(nextHost);
+    const reqHost = normalizeHostname(new URL(request.url).hostname);
+    if (reqHost) hostnames.push(reqHost);
   } catch {
-    // Ignore an unparsable nextUrl.
+    // Ignore an unparsable URL.
   }
 
   return hostnames;
@@ -105,7 +104,7 @@ function isSameHostOrWwwVariant(originHost: string, allowedHost: string): boolea
  * first X-Forwarded-Host hop), the apex/www variant of either, or a local
  * development host.
  */
-export function assertSameOrigin(request: NextRequest): NextResponse | null {
+export function assertSameOrigin(request: Request): Response | null {
   const originHeader = request.headers.get('origin');
   const refererHeader = request.headers.get('referer');
   const raw = originHeader ?? refererHeader;

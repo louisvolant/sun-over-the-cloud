@@ -1,5 +1,4 @@
 // src/app/api/cron/scheduler/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { listDistinctFavoriteLocations } from '@/lib/data';
 import { fetchAndSaveDaySummary } from '@/services/oneCallService';
 import { assertSameOrigin } from '@/lib/origin';
@@ -11,7 +10,7 @@ const DEFAULT_BATCH_LIMIT = 10;
 const MAX_BATCH_LIMIT = 25;
 const CHUNK_CONCURRENCY = 3;
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
@@ -36,7 +35,7 @@ export async function GET(request: NextRequest) {
   try {
     const allFavorites = await listDistinctFavoriteLocations();
     if (!allFavorites || allFavorites.length === 0) {
-      return NextResponse.json({
+      return Response.json({
         message: 'No favorite locations to process',
         totalUniqueLocations: 0,
         processedCount: 0,
@@ -56,7 +55,7 @@ export async function GET(request: NextRequest) {
     const batchTargets = uniqueFavorites.slice(offset, offset + limit);
 
     if (batchTargets.length === 0) {
-      return NextResponse.json({
+      return Response.json({
         message: 'All locations already processed for this offset',
         totalUniqueLocations,
         processedCount: 0,
@@ -104,7 +103,7 @@ export async function GET(request: NextRequest) {
     const nextOffset = offset + batchTargets.length;
     const hasMore = nextOffset < totalUniqueLocations;
 
-    return NextResponse.json({
+    return Response.json({
       message: 'Scheduled check completed',
       pagination: {
         totalUniqueLocations,
@@ -122,6 +121,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (err: unknown) {
     console.error('Critical error in cron job:', err);
-    return NextResponse.json({ error: 'Internal server error during scheduled check' }, { status: 500 });
+    return Response.json({ error: 'Internal server error during scheduled check' }, { status: 500 });
   }
 }

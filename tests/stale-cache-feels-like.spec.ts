@@ -18,7 +18,7 @@ test.describe('Stale IndexedDB cache projection', () => {
     await page.addInitScript(
       ({ fav, savedAt, now }) => {
         window.localStorage.setItem('auth_token', '1');
-        const req = window.indexedDB.open('sun_over_the_cloud_pwa_db', 1);
+        const req = window.indexedDB.open('sun_over_the_cloud_pwa_db', 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains('weather_cache')) {

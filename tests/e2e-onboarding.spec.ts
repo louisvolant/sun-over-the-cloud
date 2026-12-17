@@ -311,6 +311,7 @@ test.describe('Onboarding journey (mocked backend)', () => {
     await test.step('Visitor registers', async () => {
       await page.locator('a[href="/register"]').first().click();
       await expect(page).toHaveURL(/\/register$/);
+      await expect(page.getByRole('heading', { name: 'Register' })).toBeVisible();
 
       await page.locator('input[type="text"]').fill(USERNAME);
       await page.locator('input[type="email"]').fill(EMAIL);

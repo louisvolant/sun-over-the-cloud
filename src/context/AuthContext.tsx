@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { checkAuth, logout } from '@/lib/login_api';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { isSupportedLanguage, SupportedLanguage } from '@/lib/constants';
 
 type AuthContextType = {
@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // True while background verification is in progress (only when optimistically authenticated).
   const [isSyncing, setIsSyncing] = useState<boolean>(() => hasStoredAuthFlag());
   const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage | null>(null);
-  const router = useRouter();
+  const navigate = useNavigate();
 
   const setIsAuthenticated = (value: boolean, nextPreferredLanguage?: SupportedLanguage | null) => {
     setIsAuthenticatedState(value);
@@ -98,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(false);
       setPreferredLanguage(null);
       persistAuthFlag(false);
-      router.push('/');
+      navigate('/');
     } catch (error) {
       console.error('Logout failed:', error);
     }

@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { useLocation } from 'react-router-dom';
 import { isPwaMode } from '@/lib/pwa';
 
 const STORAGE_KEY = 'sotc_safe_area_insets_v1';
@@ -75,7 +75,7 @@ function writeStoredInsets(value: StoredInsets) {
  * `viewport-fit=cover`.
  */
 export default function SafeAreaInsets() {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const applyInsets = () => {

@@ -1,16 +1,15 @@
 // src/app/api/add-favorite/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/session';
 import { findFavorite, findHighestOrderFavorite, insertFavorite } from '@/lib/data';
 import { assertSameOrigin } from '@/lib/origin';
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
@@ -18,7 +17,7 @@ export async function POST(request: NextRequest) {
     const { location_name, latitude, longitude, country_code } = body;
 
     if (!location_name || latitude == null || longitude == null || !country_code) {
-      return NextResponse.json(
+      return Response.json(
         { error: 'Missing required fields (location_name, latitude, longitude, country_code)' },
         { status: 400 }
       );
@@ -33,7 +32,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (existingFavorite) {
-      return NextResponse.json(existingFavorite);
+      return Response.json(existingFavorite);
     }
 
     const highestOrderFavorite = await findHighestOrderFavorite(user.id);
@@ -48,9 +47,9 @@ export async function POST(request: NextRequest) {
       order: newOrder,
     });
 
-    return NextResponse.json(newFavorite, { status: 201 });
+    return Response.json(newFavorite, { status: 201 });
   } catch (err: unknown) {
     console.error('Error adding favorite:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return Response.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

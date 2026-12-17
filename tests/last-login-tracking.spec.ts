@@ -13,16 +13,15 @@ import { POST as registerRoute } from '@/app/api/register/route';
 import { GET as googleCallbackRoute } from '@/app/api/auth/callback/google/route';
 import { createOAuthTransaction, OAuthTransaction, OAUTH_TX_COOKIE_NAME } from '@/lib/oauth';
 import { hashPassword } from '@/lib/passwordUtils';
-import { NextRequest } from 'next/server';
 
 /**
  * Callback request carrying a valid login transaction: the `oauth_tx` cookie
  * (state + PKCE verifier) and the matching `state` query parameter the
  * browser would have received from `/api/auth/google`.
  */
-function oauthCallbackRequest(tx: OAuthTransaction, code: string): NextRequest {
+function oauthCallbackRequest(tx: OAuthTransaction, code: string): Request {
   const url = `http://localhost:3000/api/auth/callback/google?code=${code}&state=${encodeURIComponent(tx.state)}`;
-  return new NextRequest(url, {
+  return new Request(url, {
     headers: {
       Origin: 'http://localhost:3000',
       Cookie: `${OAUTH_TX_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(tx))}`,
@@ -338,7 +337,7 @@ test.describe('last_login_at tracking in D1', () => {
     // Small delay to ensure timestamp differs
     await new Promise((r) => setTimeout(r, 20));
 
-    const req = new NextRequest('http://localhost:3000/api/login', {
+    const req = new Request('http://localhost:3000/api/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -376,7 +375,7 @@ test.describe('last_login_at tracking in D1', () => {
     // Now turn on unmigrated schema simulation
     mock.setSimulateUnmigrated(true);
 
-    const req = new NextRequest('http://localhost:3000/api/login', {
+    const req = new Request('http://localhost:3000/api/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -398,7 +397,7 @@ test.describe('last_login_at tracking in D1', () => {
     const mock = createMockD1();
     setTestEnv(mock.env);
 
-    const req = new NextRequest('http://localhost:3000/api/register', {
+    const req = new Request('http://localhost:3000/api/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

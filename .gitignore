@@ -49,6 +49,7 @@ next-env.d.ts
 node_modules/
 .next/
 .open-next/
+.cloudflare/
 dist/
 build/
 .cache/

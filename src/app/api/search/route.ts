@@ -1,5 +1,4 @@
 // src/app/api/search/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { getGeocodeCache, setGeocodeCache } from '@/lib/cache';
 import { assertSameOrigin } from '@/lib/origin';
 import {
@@ -68,7 +67,7 @@ async function fetchGeocodingResults(query: string, lang: string): Promise<Geoco
   return data?.results || [];
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
@@ -77,7 +76,7 @@ export async function GET(request: NextRequest) {
   const lang = searchParams.get('lang') || 'en';
 
   if (!city) {
-    return NextResponse.json({ error: 'City parameter is required' }, { status: 400 });
+    return Response.json({ error: 'City parameter is required' }, { status: 400 });
   }
 
   // The geocoder indexes compound names with hyphens ("Saint-Maurice-de-Lignon")
@@ -93,7 +92,7 @@ export async function GET(request: NextRequest) {
   try {
     const cached = await getGeocodeCache<FormattedLocation[]>(lang, cacheKey);
     if (cached) {
-      return NextResponse.json(cached, {
+      return Response.json(cached, {
         headers: {
           'Cache-Control': SEARCH_CACHE_CONTROL,
         },
@@ -151,13 +150,13 @@ export async function GET(request: NextRequest) {
       // Ignore cache save errors.
     }
 
-    return NextResponse.json(formattedLocations, {
+    return Response.json(formattedLocations, {
       headers: {
         'Cache-Control': SEARCH_CACHE_CONTROL,
       },
     });
   } catch (error: unknown) {
     console.error('Error in /api/search:', errorMessage(error));
-    return NextResponse.json({ error: 'Failed to fetch location data' }, { status: 500 });
+    return Response.json({ error: 'Failed to fetch location data' }, { status: 500 });
   }
 }

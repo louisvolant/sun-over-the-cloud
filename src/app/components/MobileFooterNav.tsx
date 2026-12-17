@@ -2,8 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, useLocation } from 'react-router-dom';
 import { Home, List, Search, Settings } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
@@ -32,7 +31,7 @@ import { debugLog } from '@/lib/logger';
  * via the existing `pb-safe-bottom` utility defined in globals.css.
  */
 export default function MobileFooterNav() {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const { t } = useLanguage();
   const { isAuthenticated } = useAuth();
   const [favoritesCount, setFavoritesCount] = useState(0);
@@ -97,7 +96,7 @@ export default function MobileFooterNav() {
     >
       <div className="flex items-stretch max-w-md mx-auto">
         {/* Home */}
-        <Link href="/" className={itemClass(pathname === '/')}>
+        <Link to="/" className={itemClass(pathname === '/')}>
           <Home className="w-6 h-6" />
           <span>{t('footer_nav_home')}</span>
         </Link>
@@ -105,7 +104,7 @@ export default function MobileFooterNav() {
         {/* Favorites vertical list shortcut (only when authenticated and > 2 favorites) */}
         {showFavoritesShortcut && (
           <Link
-            href="/favorites"
+            to="/favorites"
             data-testid="mobile-footer-favorites"
             className={itemClass(pathname === '/favorites')}
           >
@@ -115,13 +114,13 @@ export default function MobileFooterNav() {
         )}
 
         {/* Search */}
-        <Link href="/search" className={itemClass(pathname === '/search')}>
+        <Link to="/search" className={itemClass(pathname === '/search')}>
           <Search className="w-6 h-6" />
           <span>{t('footer_nav_search')}</span>
         </Link>
 
         {/* My Account */}
-        <Link href="/account" className={itemClass(pathname === '/account')}>
+        <Link to="/account" className={itemClass(pathname === '/account')}>
           <Settings className="w-6 h-6" />
           <span>{t('footer_nav_account')}</span>
         </Link>

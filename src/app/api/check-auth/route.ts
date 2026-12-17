@@ -1,11 +1,10 @@
 // src/app/api/check-auth/route.ts
-import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser, setSessionUser } from '@/lib/session';
 import { findUserById } from '@/lib/data';
 import { assertSameOrigin } from '@/lib/origin';
 import { isSupportedLanguage, SupportedLanguage } from '@/lib/constants';
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   const originError = assertSameOrigin(request);
   if (originError) return originError;
 
@@ -24,5 +23,5 @@ export async function POST(request: NextRequest) {
       console.warn('Failed to fetch preferred_language during check-auth:', err);
     }
   }
-  return NextResponse.json({ isAuthenticated: !!user, preferredLanguage });
+  return Response.json({ isAuthenticated: !!user, preferredLanguage });
 }

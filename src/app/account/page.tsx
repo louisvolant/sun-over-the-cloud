@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { checkAuth } from '@/lib/login_api';
 import { getFavorites, addFavorite, removeFavorite, deleteAccount, updateFavoriteOrder } from '@/lib/account_api'; // Import updateFavoriteOrder
 import { FavoriteLocation, Location } from '@/lib/types';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import AccountFavoritesListComponent from '@/app/components/AccountFavoritesListComponent';
 import AccountFavoritesAddComponent from '@/app/components/AccountFavoritesAddComponent';
 import AccountActionsComponent from '@/app/components/AccountActionsComponent';
@@ -17,20 +17,20 @@ export default function Account() {
   const [favorites, setFavorites] = useState<FavoriteLocation[]>([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t } = useLanguage();
 
   useEffect(() => {
     const checkAuthentication = async () => {
       const authStatus = await checkAuth();
       if (!authStatus.isAuthenticated) {
-        router.push('/');
+        navigate('/');
       } else {
         setIsAuthenticated(true);
       }
     };
     checkAuthentication();
-  }, [router]);
+  }, [navigate]);
 
   const fetchFavorites = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -123,7 +123,7 @@ export default function Account() {
     }
     try {
       await deleteAccount();
-      router.push('/');
+      navigate('/');
     } catch (error) {
       console.error('Error deleting account:', error);
       alert(t('failed_to_delete_account'));
