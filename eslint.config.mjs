@@ -22,13 +22,10 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       '.cloudflare/**',
-      '.next/**',
-      '.open-next/**',
       '.wrangler/**',
       'test-results/**',
       'playwright-report/**',
       'public/sw.js',
-      'postcss.config.mjs',
       'bundle-code.js',
     ],
   }

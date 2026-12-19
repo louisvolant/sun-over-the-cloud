@@ -17,10 +17,6 @@
 /test-results/
 /playwright-report/
 
-# next.js
-/.next/
-/out/
-
 # production
 /build
 
@@ -38,17 +34,11 @@ backend/error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
-# Ignorer les dossiers techniques de Node.js, React, Next.js, Express.js, etc.
+# Local tooling and build outputs
 node_modules/
-.next/
-.open-next/
 .cloudflare/
 dist/
 build/
