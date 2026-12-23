@@ -30,7 +30,8 @@
     "src/**/*.tsx",
     "tests/**/*.ts",
     "vite.config.mts",
-    "cloudflare.config.ts"
+    "cloudflare.config.ts",
+    ".cloudflare/types"
   ],
   "exclude": [
     "node_modules",

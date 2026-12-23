@@ -166,7 +166,7 @@ npx playwright test
 
 **Package dependencies integrity** (`tests/dependencies-integrity.spec.ts`): verifies that `package.json` contains no duplicate dependencies between `dependencies` and `devDependencies`, asserts that Next.js and OpenNext packages are removed, and validates that core frameworks (Vite 8+, Hono 4+, React Router 7+, React 19.3.1+, Tailwind CSS 4.3.5+, `@cloudflare/vite-plugin` 1+, and Wrangler 4.158.0+) satisfy modern security and stability requirements.
 
-**Cloudflare Worker bundle verification** (`tests/worker-bundle.spec.ts`): verifies that `wrangler.toml` targets the `.cloudflare/output/v1/workers/default/` Worker entrypoint and assets directory, and asserts that `bundle/index.mjs` and `assets/` are properly compiled and populated by `@cloudflare/vite-plugin`.
+**Cloudflare Worker bundle verification** (`tests/worker-bundle.spec.ts`): verifies that the generated `.cloudflare/output/v1/workers/default/` Worker entrypoint and assets directory are populated by `@cloudflare/vite-plugin`.
 
 **Language preference persistence & account sync** (`tests/language-sync.spec.ts`): verifies D1 `preferred_language` persistence (`POST /api/language`, `/api/check-auth`, `/api/login`), graceful fallback on unmigrated schemas, IndexedDB `preferences_cache` storage, overwriting untouched default `'en'` with the account's preset on sign-in, and preserving explicit local choices.
 
@@ -179,7 +179,7 @@ This app runs natively on Cloudflare Workers as a **Vite + React SPA + Hono API 
 ### Architecture
 
 - `src/worker.ts` defines the Hono API router (`/api/*` and `/sitemap.xml`), binds Cloudflare D1 (`DB`) and KV (`CACHE`) per request via `AsyncLocalStorage` (`src/lib/cloudflare.ts` and `src/lib/requestContext.ts`), and delegates static/SPA routes to `ASSETS`.
-- `wrangler.toml` and `cloudflare.config.ts` configure `.cloudflare/output/v1/workers/default/bundle/index.mjs` with static assets from `.cloudflare/output/v1/workers/default/assets` (`not_found_handling = "single-page-application"`, `run_worker_first = ["/api/*", "/sitemap.xml"]`), `compatibility_date = "2026-10-12"`, and `nodejs_compat`. `keep_vars = true` preserves dashboard-managed variables on each deploy.
+- `cloudflare.config.ts` configures the Worker, D1 and KV bindings, and static assets (`not_found_handling = "single-page-application"`, `run_worker_first = ["/api/*", "/sitemap.xml"]`), with `compatibilityDate = "2026-10-12"` and `nodejs_compat`. The v2 plugin writes structured deployment output under `.cloudflare/output`.
 - `public/_headers` sets long-lived immutable caching for `/assets/*` and 24-hour edge caching for metadata (`robots.txt`, `manifest.json`, icons) while preserving route-level `Cache-Control` headers on `/api/*` routes.
 - Password hashing uses PBKDF2-HMAC-SHA256 through the Web Crypto API (`src/lib/passwordUtils.ts`), stored as `pbkdf2$sha256$<iterations>$<salt>$<hash>`. The iteration count is configured to 30,000 to keep CPU execution bounded (~50ms) on Cloudflare Workers single-core isolates while maintaining dynamic verification for existing 100k hashes. The previous WASM-based `hash-wasm` Argon2id could not run on workerd, which refuses runtime WebAssembly compilation ("Wasm code generation disallowed by embedder"), so every registration failed with a 500.
 - **Native `fetch` everywhere on the server**: all outbound HTTP from API routes and server services must use the native `fetch` — never axios or Node-http-based clients such as node-mailjet. The Node.js http stack can hang on Cloudflare Workers until the runtime cancels the request ("Worker's code had hung"). This now covers the MET Norway service (`metNorwayService.ts`), the Open-Meteo day/month summary service (`oneCallService.ts`, used by `/api/onecallmonthsummary` and the cron scheduler), the Open-Meteo geocoding cache lookup in `/api/search`, and Mailjet password-reset emails (native `fetch` to `api.mailjet.com` with Basic auth, best-effort so a Mailjet outage never leaks account existence). Slow upstreams are bounded with `AbortSignal.timeout`.
@@ -270,11 +270,11 @@ npm run preview
 # Run the built Worker locally with local D1/KV bindings
 npm run preview
 
-# Build and deploy to Cloudflare Workers
+# Build and deploy to Cloudflare Workers (cf builds before deploying)
 npm run deploy
 ```
 
-The Cloudflare dashboard build command must run `npm run build` with `npx wrangler deploy` as the deploy command.
+For a Cloudflare dashboard build, use `npm run build` as the build command and `npx cf deploy --prebuilt` as the deploy command. The local `npm run deploy` command runs `cf deploy`, which builds and deploys in one step.
 
 ### Known follow-ups
 

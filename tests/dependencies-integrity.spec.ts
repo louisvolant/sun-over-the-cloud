@@ -35,7 +35,7 @@ test.describe('Package Dependencies Integrity', () => {
     expect(semverGte(pkg.dependencies.react, 19, 3, 1)).toBe(true);
     expect(semverGte(pkg.dependencies.tailwindcss, 4, 3, 5)).toBe(true);
     expect(semverGte(pkg.devDependencies.vite, 8, 0, 0)).toBe(true);
-    expect(semverGte(pkg.devDependencies['@cloudflare/vite-plugin'], 1, 0, 0)).toBe(true);
+    expect(semverGte(pkg.devDependencies['@cloudflare/vite-plugin'], 2, 0, 0)).toBe(true);
     expect(semverGte(pkg.devDependencies.wrangler, 4, 158, 0)).toBe(true);
     expect(semverGte(pkg.devDependencies['@playwright/test'], 1, 65, 0)).toBe(true);
   });
